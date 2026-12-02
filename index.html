@@ -328,7 +328,7 @@
             display: grid;
             grid-template-columns: repeat(2, 1fr);
             gap: 7px;
-            max-height: 220px;
+            max-height: 240px;
             overflow-y: auto;
         }
 
@@ -478,23 +478,28 @@
             "BWD", "SKY", "RKT", "GME", "SSR", "TPY"
         ];
 
+        const tokenAliasMap = {
+            SKY: ["tokenBalance", "skyBalance", "sky"],
+            BLH: ["bullishBalance", "blhBalance", "blh", "bullish"],
+            JKR: ["jokerBalance", "jkrBalance", "jkr", "joker"]
+        };
+
         let currentUid = "";
         let currentUser = null;
         let referralConfig = { token: "SKY", amount: 100 };
         let directReferrals = [];
         let totalDownlineCount = 0;
+        let walletInitializedForUid = "";
 
         let unsubUser = null;
         let unsubCms = null;
         let unsubUsersCollection = null;
 
-        // Android / Sketchware Native Bridge Engine
         const NativeBridge = {
             isAndroidWebView() {
                 return Boolean(window.Android || window.Sketchware || /wv|Android/i.test(navigator.userAgent));
             },
             openImagePicker() {
-                // If custom Android/Sketchware bridge exposes pickProfileImage(), use it; otherwise standard input click
                 try {
                     if (window.Android && typeof window.Android.pickProfileImage === "function") {
                         window.Android.pickProfileImage();
@@ -533,7 +538,6 @@
             }
         };
 
-        // Callback support if Sketchware/Android sends base64 image directly from native picker
         window.onNativeImageSelected = function(base64OrDataUrl) {
             if (!base64OrDataUrl) return;
             const formatted = base64OrDataUrl.startsWith("data:image")
@@ -574,21 +578,88 @@
             NativeBridge.openUrl(url);
         }
 
+        function parseSafeNumber(v) {
+            if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+            if (typeof v === "string") {
+                const cleaned = v.replace(/[^0-9.-]/g, "");
+                const n = Number(cleaned);
+                return Number.isFinite(n) ? n : 0;
+            }
+            return 0;
+        }
+
         function getBalance(data, tokenName) {
             if (!data) return 0;
+            const upper = String(tokenName || "").toUpperCase();
+
             if (data.wallets && typeof data.wallets === "object") {
-                if (data.wallets[tokenName] !== undefined && data.wallets[tokenName] !== null) {
-                    return Number(data.wallets[tokenName]) || 0;
+                if (data.wallets[upper] !== undefined && data.wallets[upper] !== null) {
+                    return parseSafeNumber(data.wallets[upper]);
                 }
-                const key = Object.keys(data.wallets).find(k => k.toUpperCase() === tokenName.toUpperCase());
-                if (key !== undefined) {
-                    return Number(data.wallets[key]) || 0;
+                const key = Object.keys(data.wallets).find(k => k.toUpperCase() === upper);
+                if (key !== undefined && data.wallets[key] !== undefined && data.wallets[key] !== null) {
+                    return parseSafeNumber(data.wallets[key]);
                 }
             }
-            if (tokenName.toUpperCase() === "SKY") {
-                return Number(data.tokenBalance ?? data.skyBalance ?? data.sky ?? 0) || 0;
+
+            const aliases = tokenAliasMap[upper] || [];
+            for (const alias of aliases) {
+                if (data[alias] !== undefined && data[alias] !== null) {
+                    return parseSafeNumber(data[alias]);
+                }
             }
-            return Number(data[tokenName.toLowerCase() + "Balance"] ?? data[tokenName] ?? 0) || 0;
+
+            const lowerDefault = upper.toLowerCase() + "Balance";
+            if (data[lowerDefault] !== undefined && data[lowerDefault] !== null) {
+                return parseSafeNumber(data[lowerDefault]);
+            }
+            if (data[upper] !== undefined && data[upper] !== null) {
+                return parseSafeNumber(data[upper]);
+            }
+
+            if (data.tokenName && String(data.tokenName).toUpperCase() === upper && data.tokenBalance !== undefined) {
+                return parseSafeNumber(data.tokenBalance);
+            }
+
+            return 0;
+        }
+
+        // Ensure all 20 tokens exist in user's wallets object right after sign-up
+        async function ensureAllTokensInUserDoc(uid, data) {
+            if (!uid || !data || walletInitializedForUid === uid) return;
+            walletInitializedForUid = uid;
+
+            const existingWallets = (data.wallets && typeof data.wallets === "object") ? { ...data.wallets } : {};
+            const bonusToken = (data.tokenName || "SKY").toUpperCase();
+            const bonusAmt = parseSafeNumber(data.tokenBalance);
+            let needsSync = !data.wallets || typeof data.wallets !== "object";
+
+            const mergedWallets = {};
+            globalTokens.forEach(tk => {
+                const currentVal = getBalance({ ...data, wallets: existingWallets }, tk);
+                if (currentVal > 0) {
+                    mergedWallets[tk] = currentVal;
+                } else if (tk === bonusToken && bonusAmt > 0) {
+                    mergedWallets[tk] = bonusAmt;
+                } else {
+                    mergedWallets[tk] = existingWallets[tk] !== undefined ? parseSafeNumber(existingWallets[tk]) : 0;
+                }
+                if (existingWallets[tk] === undefined) {
+                    needsSync = true;
+                }
+            });
+
+            if (needsSync) {
+                try {
+                    await db.collection("users").doc(uid).set({
+                        wallets: mergedWallets,
+                        tokenName: data.tokenName || "SKY",
+                        tokenBalance: bonusAmt > 0 ? bonusAmt : (mergedWallets[bonusToken] || 0)
+                    }, { merge: true });
+                } catch (e) {
+                    console.log("Wallet init sync note:", e);
+                }
+            }
         }
 
         function renderAvatarImage(src) {
@@ -610,7 +681,7 @@
             const walletBal = getBalance(data, activeToken);
 
             const refToken = referralConfig.token || activeToken;
-            const refRate = Number(referralConfig.amount) || 0;
+            const refRate = parseSafeNumber(referralConfig.amount);
             const directCount = directReferrals.length;
 
             const rewardMap = (data && data.referralRewardsByUser && typeof data.referralRewardsByUser === "object")
@@ -620,20 +691,20 @@
             let totalRefReward = 0;
             if (Object.keys(rewardMap).length > 0) {
                 Object.values(rewardMap).forEach(val => {
-                    totalRefReward += Number(val) || 0;
+                    totalRefReward += parseSafeNumber(val);
                 });
             } else if (data && data.referralEarned !== undefined) {
-                totalRefReward = Number(data.referralEarned) || 0;
+                totalRefReward = parseSafeNumber(data.referralEarned);
             } else {
                 totalRefReward = directCount * refRate;
             }
 
             let totalEarned = 0;
             if (data && (data.totalEarned !== undefined || data.earnedTokens !== undefined)) {
-                totalEarned = Number(data.totalEarned ?? data.earnedTokens) || 0;
+                totalEarned = parseSafeNumber(data.totalEarned ?? data.earnedTokens);
             } else {
-                const miningEarned = Number(data && data.miningEarned) || 0;
-                const taskEarned = Number(data && data.taskEarned) || 0;
+                const miningEarned = parseSafeNumber(data && data.miningEarned);
+                const taskEarned = parseSafeNumber(data && data.taskEarned);
                 const sumParts = miningEarned + taskEarned + totalRefReward;
                 totalEarned = Math.max(walletBal, sumParts);
             }
@@ -653,7 +724,7 @@
             const mName = node.name || "Member";
             const mUid = node.userId;
             const earnedFromMember = (rewardMap[mUid] !== undefined)
-                ? Number(rewardMap[mUid])
+                ? parseSafeNumber(rewardMap[mUid])
                 : (level === 1 ? refRate : 0);
 
             const rewardBadge = earnedFromMember > 0
@@ -810,13 +881,17 @@
             walletsGrid.innerHTML = "";
             globalTokens.forEach(token => {
                 const bal = getBalance(data, token);
+                const valColor = bal > 0 ? "var(--accent-green)" : "var(--text-muted)";
+                const borderColor = bal > 0 ? "rgba(16, 185, 129, 0.45)" : "#1e293b";
                 const chip = document.createElement("div");
                 chip.className = "wallet-chip";
-                chip.innerHTML = `<span>${token}</span><span style="color: var(--accent-green);">${bal}</span>`;
+                chip.style.borderColor = borderColor;
+                chip.innerHTML = `<span>${token}</span><span style="color: ${valColor};">${bal}</span>`;
                 walletsGrid.appendChild(chip);
             });
 
             computeEarningsAndRewards(data);
+            ensureAllTokensInUserDoc(uid, data);
         }
 
         function compressImage(file, done) {
@@ -931,12 +1006,12 @@
                     if (d.referralConfig) {
                         referralConfig = {
                             token: d.referralConfig.token || "SKY",
-                            amount: Number(d.referralConfig.amount) || 0
+                            amount: parseSafeNumber(d.referralConfig.amount)
                         };
                     } else if (d.tokensConfig) {
                         referralConfig = {
                             token: d.tokensConfig.selectedToken || "SKY",
-                            amount: Number(d.tokensConfig.tokenAmount) || 0
+                            amount: parseSafeNumber(d.tokensConfig.tokenAmount)
                         };
                     }
                 }
