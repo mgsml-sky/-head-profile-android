@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>MGSML SKY PROJECT - Profile & Network</title>
 
-    <!-- Firebase SDKs -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
@@ -22,7 +21,9 @@
         firebase.initializeApp(firebaseConfig);
         const db = firebase.firestore();
         const auth = firebase.auth();
-        db.enablePersistence().catch((err) => console.log("Persistence note:", err.code));
+        try {
+            db.enablePersistence().catch((err) => console.log("Persistence note:", err.code));
+        } catch (e) {}
     </script>
 
     <style>
@@ -130,9 +131,7 @@
             display: none;
         }
 
-        .avatar-emoji {
-            font-size: 36px;
-        }
+        .avatar-emoji { font-size: 36px; }
 
         .full-name {
             margin: 10px 0 4px 0;
@@ -182,13 +181,8 @@
             color: var(--gold);
         }
 
-        .stat-value.green {
-            color: var(--accent-green);
-        }
-
-        .stat-value.sky {
-            color: var(--primary-sky);
-        }
+        .stat-value.green { color: var(--accent-green); }
+        .stat-value.sky { color: var(--primary-sky); }
 
         .section-title {
             margin: 0 0 10px 0;
@@ -207,21 +201,9 @@
             font-size: 12px;
         }
 
-        .info-row:last-child {
-            border-bottom: none;
-        }
-
-        .info-key {
-            color: var(--text-muted);
-            font-weight: 700;
-        }
-
-        .info-val {
-            color: #ffffff;
-            font-weight: 800;
-            text-align: right;
-            word-break: break-word;
-        }
+        .info-row:last-child { border-bottom: none; }
+        .info-key { color: var(--text-muted); font-weight: 700; }
+        .info-val { color: #ffffff; font-weight: 800; text-align: right; word-break: break-word; }
 
         .field-label {
             display: block;
@@ -270,7 +252,46 @@
             margin-top: 6px;
         }
 
-        /* TREE VIEW STYLES */
+        .btn-danger {
+            width: 100%;
+            padding: 11px;
+            border-radius: 8px;
+            background: rgba(239, 68, 68, 0.16);
+            border: 1px solid var(--danger);
+            color: #fca5a5;
+            font-size: 12px;
+            font-weight: 900;
+            cursor: pointer;
+            text-transform: uppercase;
+            margin-top: 8px;
+        }
+
+        .hub-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        .hub-btn {
+            background: var(--card-dark);
+            border: 1px solid #1e293b;
+            border-radius: 9px;
+            padding: 9px 10px;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            text-align: left;
+        }
+
+        .hub-btn.active {
+            border-color: rgba(56, 189, 248, 0.55);
+            color: var(--primary-sky);
+        }
+
         .tree-container {
             margin-top: 12px;
             background: var(--card-dark);
@@ -328,7 +349,7 @@
             display: grid;
             grid-template-columns: repeat(2, 1fr);
             gap: 7px;
-            max-height: 240px;
+            max-height: 260px;
             overflow-y: auto;
         }
 
@@ -372,7 +393,6 @@
     </div>
 
     <div class="container">
-        <!-- Guest / No Active User Notice -->
         <div id="no-user-card" class="card" style="display: none;">
             <div class="empty-box">
                 <p style="margin: 0 0 8px 0; font-weight: 900;">No Active User Session Found</p>
@@ -381,7 +401,6 @@
             </div>
         </div>
 
-        <!-- Profile Hero & Key Stats -->
         <div id="hero-card" class="card profile-hero">
             <div class="avatar-frame">
                 <span id="hero-avatar-emoji" class="avatar-emoji">👤</span>
@@ -411,7 +430,6 @@
             </div>
         </div>
 
-        <!-- Personal & Contact Details -->
         <div id="details-card" class="card">
             <h3 class="section-title">📋 Personal & Contact Information</h3>
             <div class="info-row"><span class="info-key">Full Name</span><span id="info-name" class="info-val">---</span></div>
@@ -422,7 +440,11 @@
             <div class="info-row"><span class="info-key">Sponsor ID</span><span id="info-sponsor" class="info-val">---</span></div>
         </div>
 
-        <!-- Profile Settings (Change Photo, Name & WhatsApp) -->
+        <div id="hubs-card" class="card">
+            <h3 class="section-title">⛏️ Connected Mining Hubs (CMS)</h3>
+            <div id="mining-hubs-list" class="hub-grid"></div>
+        </div>
+
         <div id="settings-card" class="card">
             <h3 class="section-title">⚙️ Profile Settings</h3>
 
@@ -437,31 +459,21 @@
             <input type="tel" id="settings-whatsapp-input" class="custom-input" placeholder="Enter WhatsApp Number">
 
             <button type="button" class="btn-green" onclick="saveProfileSettings()">Save Profile Settings</button>
+            <button type="button" class="btn-danger" onclick="logoutCurrentSession()">🚪 Log Out Account</button>
             <div id="settings-status" class="status-text"></div>
         </div>
 
-        <!-- Downline Tree View & Referral Reward Breakdown -->
         <div id="network-card" class="card">
             <h3 class="section-title">🌳 Downline Tree View & Referral Rewards</h3>
-            <div class="info-row">
-                <span class="info-key">Direct Referrals (Level 1)</span>
-                <span id="net-direct-count" class="info-val">0</span>
-            </div>
-            <div class="info-row">
-                <span class="info-key">Total Team Under User (All Levels)</span>
-                <span id="net-total-downline" class="info-val">0</span>
-            </div>
-            <div class="info-row">
-                <span class="info-key">Active Referral Reward Rate</span>
-                <span id="net-reward-rate" class="info-val">100 SKY</span>
-            </div>
+            <div class="info-row"><span class="info-key">Direct Referrals (Level 1)</span><span id="net-direct-count" class="info-val">0</span></div>
+            <div class="info-row"><span class="info-key">Total Team Under User (All Levels)</span><span id="net-total-downline" class="info-val">0</span></div>
+            <div class="info-row"><span class="info-key">Active Referral Reward Rate</span><span id="net-reward-rate" class="info-val">100 SKY</span></div>
 
             <div class="tree-container" id="referral-tree-view">
                 <div style="font-size: 11px; color: var(--text-muted);">Loading referral tree...</div>
             </div>
         </div>
 
-        <!-- All 20 Ecosystem Tokens -->
         <div id="wallets-card" class="card">
             <h3 class="section-title">🪙 Token Wallets & Balances</h3>
             <div id="wallets-list" class="wallet-grid"></div>
@@ -471,7 +483,10 @@
     </div>
 
     <script>
-        const HEAD_PAGE_URL = "https://mgsml-sky.github.io/Mgsml-Sky/";
+        const DEFAULT_HEAD_PAGE_URL = "https://mgsml-sky.github.io/Mgsml-Sky/";
+        let headPageUrl = DEFAULT_HEAD_PAGE_URL;
+        let miningLinksMap = {};
+
         const globalTokens = [
             "STAR", "MG", "SCS", "MLF", "MTR", "BULT", "JKR", "MGSML",
             "BLH", "BRH", "HRM", "DOJI", "SGP", "ULG",
@@ -479,9 +494,12 @@
         ];
 
         const tokenAliasMap = {
-            SKY: ["tokenBalance", "skyBalance", "sky"],
-            BLH: ["bullishBalance", "blhBalance", "blh", "bullish"],
-            JKR: ["jokerBalance", "jkrBalance", "jkr", "joker"]
+            SKY: ["tokenBalance", "skyBalance", "sky", "sky_balance"],
+            BLH: ["bullishBalance", "blhBalance", "blh", "bullish", "bullish_balance"],
+            JKR: ["jokerBalance", "jkrBalance", "jkr", "joker", "joker_balance"],
+            STAR: ["starBalance", "star_balance"],
+            MG: ["mgBalance", "mg_balance"],
+            MGSML: ["mgsmlBalance", "mgsml_balance"]
         };
 
         let currentUid = "";
@@ -494,11 +512,24 @@
         let unsubUser = null;
         let unsubCms = null;
         let unsubUsersCollection = null;
+        let authUnsub = null;
+
+        const storage = {
+            get(key) {
+                try { return localStorage.getItem(key) || ""; } catch (e) { return ""; }
+            },
+            set(key, val) {
+                try { localStorage.setItem(key, val); } catch (e) {}
+            },
+            remove(key) {
+                try { localStorage.removeItem(key); } catch (e) {}
+            },
+            clearSession() {
+                try { sessionStorage.clear(); } catch (e) {}
+            }
+        };
 
         const NativeBridge = {
-            isAndroidWebView() {
-                return Boolean(window.Android || window.Sketchware || /wv|Android/i.test(navigator.userAgent));
-            },
             openImagePicker() {
                 try {
                     if (window.Android && typeof window.Android.pickProfileImage === "function") {
@@ -561,21 +592,85 @@
             const params = new URLSearchParams(window.location.search);
             const urlUid = normalizeUid(params.get("uid") || "");
             const hashUid = normalizeUid((window.location.hash || "").replace("#", ""));
-            const activeLocal = normalizeUid(localStorage.getItem("mgsml_active_user") || "");
-            const legacyLocal = normalizeUid(localStorage.getItem("mgsml_user_id") || "");
+            const activeLocal = normalizeUid(storage.get("mgsml_active_user"));
+            const legacyLocal = normalizeUid(storage.get("mgsml_user_id"));
 
             const uid = urlUid || (hashUid.startsWith("MGSML") ? hashUid : "") || activeLocal || legacyLocal;
             if (uid) {
-                localStorage.setItem("mgsml_active_user", uid);
+                storage.set("mgsml_active_user", uid);
             }
             return uid;
         }
 
+        function appendUidToUrl(baseUrl, uid) {
+            if (!baseUrl) return DEFAULT_HEAD_PAGE_URL;
+            if (!uid) return baseUrl;
+            return `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}uid=${encodeURIComponent(uid)}`;
+        }
+
         function goToHeadPage() {
-            const url = currentUid
-                ? `${HEAD_PAGE_URL}${HEAD_PAGE_URL.includes("?") ? "&" : "?"}uid=${encodeURIComponent(currentUid)}`
-                : HEAD_PAGE_URL;
-            NativeBridge.openUrl(url);
+            NativeBridge.openUrl(appendUidToUrl(headPageUrl, currentUid));
+        }
+
+        function openMiningHub(token) {
+            const rawUrl = miningLinksMap[token] || headPageUrl;
+            NativeBridge.openUrl(appendUidToUrl(rawUrl, currentUid));
+        }
+
+        function renderMiningHubs() {
+            const grid = document.getElementById("mining-hubs-list");
+            if (!grid) return;
+            grid.innerHTML = "";
+
+            const featured = ["SKY", "BLH", "JKR", "MGSML", "STAR", "MG"];
+            featured.forEach(token => {
+                const url = miningLinksMap[token];
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "hub-btn" + (url ? " active" : "");
+                btn.innerHTML = `<span>${token} Miner</span><span>${url ? "↗" : "Head"}</span>`;
+                btn.onclick = () => openMiningHub(token);
+                grid.appendChild(btn);
+            });
+        }
+
+        function detachListeners() {
+            if (unsubUser) { unsubUser(); unsubUser = null; }
+            if (unsubCms) { unsubCms(); unsubCms = null; }
+            if (unsubUsersCollection) { unsubUsersCollection(); unsubUsersCollection = null; }
+        }
+
+        async function logoutCurrentSession() {
+            const statusEl = document.getElementById("settings-status");
+            statusEl.style.color = "var(--gold)";
+            statusEl.innerText = "Logging out...";
+
+            detachListeners();
+            if (authUnsub) { authUnsub(); authUnsub = null; }
+
+            try {
+                await auth.signOut();
+            } catch (e) {
+                console.log("Auth signOut note:", e);
+            }
+
+            const keysToRemove = [
+                "mgsml_active_user",
+                "mgsml_user_id",
+                "mgsml_profile_photo",
+                "mgsml_session_uid"
+            ];
+            if (currentUid) keysToRemove.push("mgsml_profile_photo_" + currentUid);
+            keysToRemove.forEach(k => storage.remove(k));
+            storage.clearSession();
+
+            currentUid = "";
+            currentUser = null;
+            walletInitializedForUid = "";
+
+            NativeBridge.notifyStatus("Logged out");
+            const target = `${headPageUrl}${headPageUrl.includes("?") ? "&" : "?"}logged_out=1`;
+            window.location.replace(target);
         }
 
         function parseSafeNumber(v) {
@@ -624,40 +719,29 @@
             return 0;
         }
 
-        // Ensure all 20 tokens exist in user's wallets object right after sign-up
+        // Only fill missing wallet keys without clobbering concurrent mining claims
         async function ensureAllTokensInUserDoc(uid, data) {
             if (!uid || !data || walletInitializedForUid === uid) return;
             walletInitializedForUid = uid;
 
-            const existingWallets = (data.wallets && typeof data.wallets === "object") ? { ...data.wallets } : {};
-            const bonusToken = (data.tokenName || "SKY").toUpperCase();
-            const bonusAmt = parseSafeNumber(data.tokenBalance);
-            let needsSync = !data.wallets || typeof data.wallets !== "object";
+            const existingWallets = (data.wallets && typeof data.wallets === "object") ? data.wallets : {};
+            const missingPatch = {};
+            let hasMissing = false;
 
-            const mergedWallets = {};
             globalTokens.forEach(tk => {
-                const currentVal = getBalance({ ...data, wallets: existingWallets }, tk);
-                if (currentVal > 0) {
-                    mergedWallets[tk] = currentVal;
-                } else if (tk === bonusToken && bonusAmt > 0) {
-                    mergedWallets[tk] = bonusAmt;
-                } else {
-                    mergedWallets[tk] = existingWallets[tk] !== undefined ? parseSafeNumber(existingWallets[tk]) : 0;
-                }
-                if (existingWallets[tk] === undefined) {
-                    needsSync = true;
+                const keyExists = Object.prototype.hasOwnProperty.call(existingWallets, tk);
+                if (!keyExists) {
+                    hasMissing = true;
+                    const aliasVal = getBalance({ ...data, wallets: {} }, tk);
+                    missingPatch[`wallets.${tk}`] = aliasVal;
                 }
             });
 
-            if (needsSync) {
+            if (hasMissing) {
                 try {
-                    await db.collection("users").doc(uid).set({
-                        wallets: mergedWallets,
-                        tokenName: data.tokenName || "SKY",
-                        tokenBalance: bonusAmt > 0 ? bonusAmt : (mergedWallets[bonusToken] || 0)
-                    }, { merge: true });
+                    await db.collection("users").doc(uid).update(missingPatch);
                 } catch (e) {
-                    console.log("Wallet init sync note:", e);
+                    console.log("Wallet backfill note:", e);
                 }
             }
         }
@@ -788,13 +872,7 @@
                     const d = doc.data();
                     const uid = normalizeUid(d.userId || doc.id);
                     const sponsor = normalizeUid(d.sponsor || "");
-                    const node = {
-                        ...d,
-                        _docId: doc.id,
-                        userId: uid,
-                        sponsor: sponsor,
-                        children: []
-                    };
+                    const node = { ...d, _docId: doc.id, userId: uid, sponsor: sponsor, children: [] };
 
                     if (sponsor) {
                         if (!childrenBySponsor[sponsor]) childrenBySponsor[sponsor] = [];
@@ -837,9 +915,7 @@
                 document.getElementById("net-direct-count").innerText = directReferrals.length;
                 document.getElementById("net-total-downline").innerText = totalDownlineCount;
 
-                if (currentUser) {
-                    computeEarningsAndRewards(currentUser);
-                }
+                if (currentUser) computeEarningsAndRewards(currentUser);
             }, () => {});
         }
 
@@ -853,11 +929,8 @@
             const sponsor = data.sponsorName ? `${data.sponsor} (${data.sponsorName})` : (data.sponsor || "None");
 
             document.getElementById("no-user-card").style.display = "none";
-            document.getElementById("hero-card").style.display = "flex";
-            document.getElementById("details-card").style.display = "block";
-            document.getElementById("settings-card").style.display = "block";
-            document.getElementById("network-card").style.display = "block";
-            document.getElementById("wallets-card").style.display = "block";
+            ["hero-card", "details-card", "hubs-card", "settings-card", "network-card", "wallets-card"]
+                .forEach(id => document.getElementById(id).style.display = id === "hero-card" ? "flex" : "block");
 
             document.getElementById("hero-name").innerText = fullName;
             document.getElementById("hero-uid").innerText = `ID: ${uid}`;
@@ -874,7 +947,7 @@
             if (nameInp && document.activeElement !== nameInp) nameInp.value = fullName;
             if (waInp && document.activeElement !== waInp) waInp.value = data.whatsapp || "";
 
-            const localPhoto = localStorage.getItem("mgsml_profile_photo_" + uid) || localStorage.getItem("mgsml_profile_photo") || "";
+            const localPhoto = storage.get("mgsml_profile_photo_" + uid);
             renderAvatarImage(data.photoUrl || localPhoto);
 
             const walletsGrid = document.getElementById("wallets-list");
@@ -900,20 +973,12 @@
                 const img = new Image();
                 img.onload = function() {
                     const maxDim = 260;
-                    let w = img.width;
-                    let h = img.height;
-                    if (w > h && w > maxDim) {
-                        h = Math.round((h * maxDim) / w);
-                        w = maxDim;
-                    } else if (h >= w && h > maxDim) {
-                        w = Math.round((w * maxDim) / h);
-                        h = maxDim;
-                    }
+                    let w = img.width, h = img.height;
+                    if (w > h && w > maxDim) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                    else if (h >= w && h > maxDim) { w = Math.round((w * maxDim) / h); h = maxDim; }
                     const canvas = document.createElement("canvas");
-                    canvas.width = w;
-                    canvas.height = h;
-                    const ctx = canvas.getContext("2d");
-                    ctx.drawImage(img, 0, 0, w, h);
+                    canvas.width = w; canvas.height = h;
+                    canvas.getContext("2d").drawImage(img, 0, 0, w, h);
                     done(canvas.toDataURL("image/jpeg", 0.72));
                 };
                 img.src = e.target.result;
@@ -922,19 +987,12 @@
         }
 
         async function persistProfileImage(dataUrl) {
-            if (!currentUid) {
-                alert("No active user found.");
-                return;
-            }
-
+            if (!currentUid) return alert("No active user found.");
             const statusEl = document.getElementById("settings-status");
             renderAvatarImage(dataUrl);
-            localStorage.setItem("mgsml_profile_photo_" + currentUid, dataUrl);
-            localStorage.setItem("mgsml_profile_photo", dataUrl);
-
+            storage.set("mgsml_profile_photo_" + currentUid, dataUrl);
             statusEl.style.color = "var(--primary-sky)";
             statusEl.innerText = "Saving profile image to Firebase...";
-
             try {
                 await db.collection("users").doc(currentUid).set({
                     photoUrl: dataUrl,
@@ -952,43 +1010,29 @@
         function handleSettingsPhotoChange(event) {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
-            if (!currentUid) {
-                alert("No active user found.");
-                return;
-            }
-
+            if (!currentUid) return alert("No active user found.");
             const statusEl = document.getElementById("settings-status");
             statusEl.style.color = "var(--primary-sky)";
             statusEl.innerText = "Processing profile image...";
-
-            compressImage(file, function(dataUrl) {
-                persistProfileImage(dataUrl);
-            });
+            compressImage(file, persistProfileImage);
         }
 
         async function saveProfileSettings() {
-            if (!currentUid) {
-                alert("No active user found.");
-                return;
-            }
-
+            if (!currentUid) return alert("No active user found.");
             const newName = (document.getElementById("settings-name-input").value || "").trim();
             const newWhatsapp = (document.getElementById("settings-whatsapp-input").value || "").trim();
             const statusEl = document.getElementById("settings-status");
-
             if (!newName) {
                 statusEl.style.color = "var(--danger)";
                 statusEl.innerText = "Please enter your full name.";
                 return;
             }
-
             try {
                 await db.collection("users").doc(currentUid).set({
                     name: newName,
                     whatsapp: newWhatsapp,
                     updatedAt: new Date().toISOString()
                 }, { merge: true });
-
                 statusEl.style.color = "var(--accent-green)";
                 statusEl.innerText = "✔ Profile settings saved to Firebase!";
                 NativeBridge.notifyStatus("Profile settings saved");
@@ -1004,32 +1048,42 @@
                 if (doc.exists) {
                     const d = doc.data();
                     if (d.referralConfig) {
-                        referralConfig = {
-                            token: d.referralConfig.token || "SKY",
-                            amount: parseSafeNumber(d.referralConfig.amount)
-                        };
+                        referralConfig = { token: d.referralConfig.token || "SKY", amount: parseSafeNumber(d.referralConfig.amount) };
                     } else if (d.tokensConfig) {
-                        referralConfig = {
-                            token: d.tokensConfig.selectedToken || "SKY",
-                            amount: parseSafeNumber(d.tokensConfig.tokenAmount)
-                        };
+                        referralConfig = { token: d.tokensConfig.selectedToken || "SKY", amount: parseSafeNumber(d.tokensConfig.tokenAmount) };
                     }
+
+                    if (typeof d.headPageUrl === "string" && d.headPageUrl.trim()) {
+                        headPageUrl = d.headPageUrl.trim();
+                    }
+
+                    const rawLinks = d.miningLinks || d.tokenLinks || d.moduleLinks || {};
+                    miningLinksMap = {};
+                    Object.keys(rawLinks).forEach(k => {
+                        const val = rawLinks[k];
+                        if (typeof val === "string" && val.trim()) {
+                            miningLinksMap[String(k).toUpperCase()] = val.trim();
+                        }
+                    });
+                    renderMiningHubs();
                 }
-                if (currentUser) {
-                    computeEarningsAndRewards(currentUser);
-                }
+                if (currentUser) computeEarningsAndRewards(currentUser);
             }, () => {});
         }
 
+        function showEmptySession() {
+            document.getElementById("no-user-card").style.display = "block";
+            ["hero-card", "details-card", "hubs-card", "settings-card", "network-card", "wallets-card"]
+                .forEach(id => document.getElementById(id).style.display = "none");
+        }
+
         function refreshAllData() {
-            currentUid = resolveUid();
+            const nextUid = resolveUid();
+            if (nextUid !== currentUid) walletInitializedForUid = "";
+            currentUid = nextUid;
+
             if (!currentUid) {
-                document.getElementById("no-user-card").style.display = "block";
-                document.getElementById("hero-card").style.display = "none";
-                document.getElementById("details-card").style.display = "none";
-                document.getElementById("settings-card").style.display = "none";
-                document.getElementById("network-card").style.display = "none";
-                document.getElementById("wallets-card").style.display = "none";
+                showEmptySession();
                 return;
             }
 
@@ -1038,23 +1092,23 @@
                 if (doc.exists) {
                     renderProfile(doc.data());
                 } else {
-                    document.getElementById("no-user-card").style.display = "block";
-                    document.getElementById("hero-card").style.display = "none";
-                    document.getElementById("details-card").style.display = "none";
-                    document.getElementById("settings-card").style.display = "none";
-                    document.getElementById("network-card").style.display = "none";
-                    document.getElementById("wallets-card").style.display = "none";
+                    showEmptySession();
                 }
-            }, err => {
-                console.error("User profile sync error:", err);
-            });
+            }, err => console.error("User profile sync error:", err));
 
             subscribeNetworkAndTree(currentUid);
         }
 
         window.addEventListener("DOMContentLoaded", () => {
+            renderMiningHubs();
             subscribeCms();
             refreshAllData();
+
+            authUnsub = auth.onAuthStateChanged(user => {
+                if (!user && !resolveUid()) {
+                    showEmptySession();
+                }
+            });
         });
     </script>
 </body>
